@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>AR Tapak Medieval Interaktif</title>
+
+  <!-- A-Frame dan AR.js -->
+  <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js/aframe/build/aframe-ar.js"></script>
+
+  <style>
+    body { margin:0; overflow:hidden; }
+    #info {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.7);
+      color: white;
+      padding: 10px 15px;
+      border-radius: 8px;
+      font-family: sans-serif;
+      display: none;
+      max-width: 250px;
+      text-align: center;
+    }
+    #hint {
+      position: absolute;
+      top: 15px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.5);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-family: sans-serif;
+      font-size: 14px;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="hint">🔄 Sentuh & geser untuk memutar model</div>
+  <div id="info"></div>
+
+  <!-- Scene utama -->
+  <a-scene
+    embedded
+    arjs="sourceType: webcam; debugUIEnabled: false;"
+    vr-mode-ui="enabled: false"
+    renderer="logarithmicDepthBuffer: true;"
+  >
+    <!-- Marker Hiro -->
+    <a-marker preset="hiro">
+
+      <!-- Model 3D Medieval Book -->
+      <a-entity id="medievalbook"
+                gltf-model="url(models/medieval_fantasy_book.glb)"
+                scale="0.5 0.5 0.5"
+                position="0 0 0"
+                rotation="0 0 0">
+      </a-entity>
+
+      <!-- Hotspot / nomor area -->
+      <a-entity id="hotspot1" class="clickable" position="1 0 1">
+        <a-sphere radius="0.05" color="red" opacity="0.7"></a-sphere>
+        <a-text value="1" position="0 0.15 0" color="yellow" look-at="[camera]" align="center"></a-text>
+        <a-text value="Menara Utama" position="0 0.3 0" color="white" look-at="[camera]" align="center" scale="0.5 0.5 0.5"></a-text>
+      </a-entity>
+
+      <a-entity id="hotspot2" class="clickable" position="-1 0 1">
+        <a-sphere radius="0.05" color="blue" opacity="0.7"></a-sphere>
+        <a-text value="2" position="0 0.15 0" color="yellow" look-at="[camera]" align="center"></a-text>
+        <a-text value="Gerbang Utama" position="0 0.3 0" color="white" look-at="[camera]" align="center" scale="0.5 0.5 0.5"></a-text>
+      </a-entity>
+
+    </a-marker>
+
+    <a-entity id="camera" camera position="0 1.6 3"></a-entity>
+  </a-scene>
+
+  <!-- Script -->
+  <script>
+    const camera = document.querySelector('#camera');
+    const info = document.getElementById('info');
+    const model = document.querySelector('#medievalbook');
+
+    // Hotspot data
+    const hotspots = {
+      hotspot1: {
+        cameraPos: {x: 1.5, y: 1, z: 1.5},
+        text: "Kastil Utama Era Medieval."
+      },
+      hotspot2: {
+        cameraPos: {x: -1.5, y: 1, z: 1.5},
+        text: "Kincir Angin."
+      }
+    };
+
+    // Smooth camera movement
+    function moveCamera(targetPos, duration=1000){
+      const startPos = camera.getAttribute('position');
+      const startTime = performance.now();
+
+      function animate(time){
+        const elapsed = time - startTime;
+        const t = Math.min(elapsed / duration, 1);
+        camera.setAttribute('position', {
+          x: startPos.x + (targetPos.x - startPos.x) * t,
+          y: startPos.y + (targetPos.y - startPos.y) * t,
+          z: startPos.z + (targetPos.z - startPos.z) * t
+        });
+        if(t < 1) requestAnimationFrame(animate);
+      }
+      requestAnimationFrame(animate);
+    }
+
+    // Hotspot click event
+    document.querySelectorAll('.clickable').forEach(h => {
+      h.addEventListener('click', () => {
+        const data = hotspots[h.id];
+        moveCamera(data.cameraPos);
+        info.innerText = data.text;
+        info.style.display = 'block';
+        setTimeout(()=>{ info.style.display='none'; },5000);
+      });
+    });
+
+    // ========== ROTATE INTERAKTIF ========== //
+    let isDragging = false;
+    let previousPosition = { x: 0, y: 0 };
+    let rotation = { x: 0, y: 0 };
+
+    // Mouse drag
+    document.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      previousPosition = { x: e.clientX, y: e.clientY };
+    });
+
+    document.addEventListener('mouseup', () => { isDragging = false; });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const deltaX = e.clientX - previousPosition.x;
+      const deltaY = e.clientY - previousPosition.y;
+      previousPosition = { x: e.clientX, y: e.clientY };
+      rotation.y += deltaX * 0.5;
+      rotation.x -= deltaY * 0.5;
+      model.setAttribute('rotation', `${rotation.x} ${rotation.y} 0`);
+    });
+
+    // Touch drag (HP)
+    document.addEventListener('touchstart', (e) => {
+      isDragging = true;
+      previousPosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    });
+
+    document.addEventListener('touchmove', (e) => {
+      if (!isDragging) return;
+      const deltaX = e.touches[0].clientX - previousPosition.x;
+      const deltaY = e.touches[0].clientY - previousPosition.y;
+      previousPosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      rotation.y += deltaX * 0.5;
+      rotation.x -= deltaY * 0.5;
+      model.setAttribute('rotation', `${rotation.x} ${rotation.y} 0`);
+    });
+
+    document.addEventListener('touchend', () => { isDragging = false; });
+  </script>
+</body>
+</html>
